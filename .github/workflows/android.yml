@@ -27,32 +27,13 @@ jobs:
         api-level: 35
         build-tools-version: 35.0.0
 
-    - name: Verify SDK installation
-      run: |
-        echo "SDK Location: $ANDROID_SDK_ROOT"
-        echo "SDK Tools:" && ls -la "$ANDROID_SDK_ROOT/tools/bin/" 2>/dev/null || echo "tools/bin not found"
-        echo "Platforms:" && ls -la "$ANDROID_SDK_ROOT/platforms/" 2>/dev/null || echo "platforms not found"
-        echo "Build Tools:" && ls -la "$ANDROID_SDK_ROOT/build-tools/" 2>/dev/null || echo "build-tools not found"
-
-    - name: Grant execute permission for gradlew
-      if: fileExists('app/gradlew')
-      run: chmod +x app/gradlew
-
-    - name: Create Gradle wrapper if missing
-      run: |
-        cd app
-        if [ ! -f gradlew ]; then
-          gradle wrapper --gradle-version 8.5 --distribution-type bin
-        fi
+    - name: Setup Gradle
+      uses: gradle/actions/setup-gradle@v4
+      with:
+        gradle-version: '8.5'
 
     - name: Build APK
-      run: |
-        cd app
-        if [ -f gradlew ]; then
-          ./gradlew assembleDebug
-        else
-          gradle assembleDebug
-        fi
+      run: gradle assembleDebug
 
     - name: Upload APK
       uses: actions/upload-artifact@v4
