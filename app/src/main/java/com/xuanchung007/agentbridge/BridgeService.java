@@ -52,7 +52,7 @@ public class BridgeService extends Service {
     public void onDestroy() {
         super.onDestroy();
         if (httpServer != null) {
-            httpServer.stopServer();
+            httpServer.stop();
             Log.i("BridgeService", "HTTP server stopped");
         }
     }
