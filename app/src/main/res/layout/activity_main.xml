@@ -18,7 +18,7 @@
         android:layout_height="wrap_content"
         android:text="Token: None"
         android:textSize="12sp"
-        android:marginTop="8dp" />
+        android:layout_marginTop="8dp" />
 
     <Button
         android:id="@+id/btn_permission"
