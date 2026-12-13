@@ -118,19 +118,32 @@ public class HttpServer implements Runnable {
         }
     }
 
-    private void handleHealth(OutputStream output) throws IOException {
-        JSONObject response = new JSONObject();
-        response.put("status", "ok");
-        response.put("service", "AgentBridge");
-        response.put("port", PORT);
-        sendJsonResponse(output, 200, response.toString());
+    private void handleHealth(OutputStream output) {
+        try {
+            JSONObject response = new JSONObject();
+            response.put("status", "ok");
+            response.put("service", "AgentBridge");
+            response.put("port", PORT);
+            sendJsonResponse(output, 200, response.toString());
+        } catch (Exception e) {
+            Log.e(TAG, "Error building health response", e);
+            try {
+                sendResponse(output, 500, "Internal Server Error");
+            } catch (IOException ioException) {
+                Log.e(TAG, "Error sending error response", ioException);
+            }
+        }
     }
 
-    private void handleExec(OutputStream output, String authHeader, String body) throws IOException {
+    private void handleExec(OutputStream output, String authHeader, String body) {
         if (authHeader == null || !authHeader.equals("Bearer " + bearerToken)) {
-            JSONObject error = new JSONObject();
-            error.put("error", "Unauthorized");
-            sendJsonResponse(output, 401, error.toString());
+            try {
+                JSONObject error = new JSONObject();
+                error.put("error", "Unauthorized");
+                sendJsonResponse(output, 401, error.toString());
+            } catch (Exception e) {
+                Log.e(TAG, "Error building unauth response", e);
+            }
             return;
         }
 
@@ -139,23 +152,35 @@ public class HttpServer implements Runnable {
             String command = request.optString("command", "");
 
             if (command.isEmpty()) {
-                JSONObject error = new JSONObject();
-                error.put("error", "Missing command");
-                sendJsonResponse(output, 400, error.toString());
+                try {
+                    JSONObject error = new JSONObject();
+                    error.put("error", "Missing command");
+                    sendJsonResponse(output, 400, error.toString());
+                } catch (Exception e) {
+                    Log.e(TAG, "Error building missing command response", e);
+                }
                 return;
             }
 
             String result = executeCommand(command);
 
-            JSONObject response = new JSONObject();
-            response.put("success", true);
-            response.put("result", result);
-            sendJsonResponse(output, 200, response.toString());
+            try {
+                JSONObject response = new JSONObject();
+                response.put("success", true);
+                response.put("result", result);
+                sendJsonResponse(output, 200, response.toString());
+            } catch (Exception e) {
+                Log.e(TAG, "Error building exec response", e);
+            }
 
         } catch (Exception e) {
-            JSONObject error = new JSONObject();
-            error.put("error", "Invalid JSON: " + e.getMessage());
-            sendJsonResponse(output, 400, error.toString());
+            try {
+                JSONObject error = new JSONObject();
+                error.put("error", "Invalid JSON: " + e.getMessage());
+                sendJsonResponse(output, 400, error.toString());
+            } catch (Exception jsonException) {
+                Log.e(TAG, "Error building JSON error response", jsonException);
+            }
         }
     }
 
@@ -169,14 +194,14 @@ public class HttpServer implements Runnable {
             );
             String line;
             while ((line = reader.readLine()) != null) {
-                output.append(line).append("\n");
+                output.append(line).append("\\n");
             }
 
             java.io.BufferedReader errReader = new java.io.BufferedReader(
                 new java.io.InputStreamReader(process.getErrorStream())
             );
             while ((line = errReader.readLine()) != null) {
-                output.append(line).append("\n");
+                output.append(line).append("\\n");
             }
 
             process.waitFor();
@@ -188,9 +213,12 @@ public class HttpServer implements Runnable {
     }
 
     private void sendResponse(OutputStream output, int statusCode, String message) throws IOException {
-        JSONObject response = new JSONObject();
-        response.put("error", message);
-        sendJsonResponse(output, statusCode, response.toString());
+        String httpResponse = "HTTP/1.1 " + statusCode + " OK\r\n" +
+                "Content-Type: application/json; charset=utf-8\r\n" +
+                "Content-Length: " + (message.length() + 20) + "\r\n" +
+                "\r\n" + "{\"error\":\"" + message + "\"}";
+        output.write(httpResponse.getBytes(StandardCharsets.UTF_8));
+        output.flush();
     }
 
     private void sendJsonResponse(OutputStream output, int statusCode, String json) throws IOException {
